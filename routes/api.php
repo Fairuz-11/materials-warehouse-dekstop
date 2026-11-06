@@ -3,9 +3,11 @@
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\StockCorrectionController;
+use App\Http\Controllers\Api\V1\StockMovementController;
+use App\Http\Controllers\Api\V1\StockOpnameController;
 use App\Http\Controllers\Api\V1\StockTransactionController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\V1\StockOpnameController;
 
 /*
 |--------------------------------------------------------------------------
@@ -121,6 +123,22 @@ Route::prefix('v1')->group(function () {
                     Route::put('', [StockTransactionController::class, 'update'])->name('update');
                     Route::post('confirm', [StockTransactionController::class, 'confirm'])->name('confirm');
                     Route::post('cancel', [StockTransactionController::class, 'cancel'])->name('cancel');
+                });
+
+            // Stock movement history (read-only)
+            Route::prefix('stock-movements')
+                ->name('stock-movements.')
+                ->group(function () {
+                    Route::get('', [StockMovementController::class, 'index'])->name('index');
+                    Route::get('{stockMovement}', [StockMovementController::class, 'show'])->name('show');
+                });
+
+            // Stock corrections (immediately confirmed, no draft state)
+            Route::prefix('stock-corrections')
+                ->name('stock-corrections.')
+                ->group(function () {
+                    Route::post('', [StockCorrectionController::class, 'store'])->name('store');
+                    Route::get('{stockTransaction}', [StockCorrectionController::class, 'show'])->name('show');
                 });
         });
 

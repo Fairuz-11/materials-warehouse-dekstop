@@ -6,6 +6,7 @@ use App\Exceptions\InsufficientStockException;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\StockTransaction;
+use App\Models\StockTransactionItem;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -120,8 +121,124 @@ class StockService
     }
 
     /**
+     * Apply a stock correction atomically.
+     *
+     * Unlike confirmTransaction(), correction quantities are SIGNED:
+     *   positive value → adds stock  (physical count was higher)
+     *   negative value → removes stock  (physical count was lower)
+     *
+     * The correction is immediately confirmed — there is no draft state.
+     * A new StockTransaction (type = correction, status = confirmed) is
+     * created together with StockTransactionItems and StockMovements in a
+     * single DB transaction.
+     *
+     * Idempotency: if idempotency_key matches an existing confirmed
+     * correction transaction, that transaction is returned without
+     * reprocessing.
+     *
+     * @param  array{
+     *   transaction_date: string,
+     *   reason: string,
+     *   note: string|null,
+     *   idempotency_key: string|null,
+     *   items: array<array{product_id: int, quantity: float}>
+     * } $data
+     *
+     * @throws InsufficientStockException
+     * @throws RuntimeException
+     */
+    public function applyCorrection(array $data, User $performedBy): StockTransaction
+    {
+        return DB::transaction(function () use ($data, $performedBy): StockTransaction {
+            // API-level idempotency: return existing if same key already confirmed
+            if (! empty($data['idempotency_key'])) {
+                $existing = StockTransaction::where('idempotency_key', $data['idempotency_key'])
+                    ->where('type', StockTransaction::TYPE_CORRECTION)
+                    ->where('status', StockTransaction::STATUS_CONFIRMED)
+                    ->first();
+
+                if ($existing) {
+                    return $existing->load(['items.product', 'createdBy', 'confirmedBy']);
+                }
+            }
+
+            // Sort items by product_id to acquire locks in a stable order,
+            // reducing deadlock risk when multiple corrections run concurrently.
+            $sortedItems = collect($data['items'])->sortBy('product_id')->values();
+
+            $transactionNumber = (new TransactionNumberService)->generate('correction');
+
+            /** @var StockTransaction $tx */
+            $tx = StockTransaction::create([
+                'transaction_number' => $transactionNumber,
+                'type' => StockTransaction::TYPE_CORRECTION,
+                'status' => StockTransaction::STATUS_CONFIRMED,
+                'transaction_date' => $data['transaction_date'],
+                'note' => $data['note'] ?? null,
+                'reason' => $data['reason'],
+                'created_by' => $performedBy->id,
+                'confirmed_by' => $performedBy->id,
+                'confirmed_at' => now(),
+                'idempotency_key' => $data['idempotency_key'] ?? null,
+            ]);
+
+            foreach ($sortedItems as $itemData) {
+                /** @var Product $product */
+                $product = Product::lockForUpdate()->findOrFail($itemData['product_id']);
+
+                if (! $product->is_active) {
+                    throw new RuntimeException(
+                        "Barang '{$product->name}' sudah tidak aktif dan tidak dapat dikoreksi."
+                    );
+                }
+
+                // Correction quantity is signed: client sends the delta directly.
+                // Positive = add stock, negative = remove stock.
+                $signedQty = (float) $itemData['quantity'];
+                $stockBefore = (float) $product->current_stock;
+                $stockAfter = $stockBefore + $signedQty;
+
+                if ($stockAfter < 0) {
+                    throw new InsufficientStockException(
+                        "Koreksi akan membuat stok '{$product->name}' negatif. "
+                            ."Stok saat ini: {$stockBefore}, koreksi: {$signedQty}."
+                    );
+                }
+
+                StockTransactionItem::create([
+                    'stock_transaction_id' => $tx->id,
+                    'product_id' => $product->id,
+                    'quantity' => $signedQty,
+                    'purchase_price' => null,
+                    'total_purchase' => null,
+                    'stock_before' => $stockBefore,
+                    'stock_after' => $stockAfter,
+                ]);
+
+                StockMovement::create([
+                    'product_id' => $product->id,
+                    'source_type' => StockTransaction::class,
+                    'source_id' => $tx->id,
+                    'movement_type' => StockTransaction::TYPE_CORRECTION,
+                    'quantity' => $signedQty,
+                    'stock_before' => $stockBefore,
+                    'stock_after' => $stockAfter,
+                    'reason' => $data['reason'],
+                    'user_id' => $performedBy->id,
+                ]);
+
+                $product->getConnection()
+                    ->table('products')
+                    ->where('id', $product->id)
+                    ->update(['current_stock' => $stockAfter]);
+            }
+
+            return $tx->load(['items.product', 'createdBy', 'confirmedBy']);
+        });
+    }
+
+    /**
      * Cancel a draft transaction.
-     * Confirmed transactions cannot be cancelled through this method;
      * a correction transaction must be used instead.
      *
      * @throws RuntimeException when transaction is already confirmed
