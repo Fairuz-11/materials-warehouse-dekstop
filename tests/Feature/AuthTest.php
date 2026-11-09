@@ -211,11 +211,10 @@ class AuthTest extends TestCase
     {
         $user = User::factory()->adminGudang()->create();
 
-        // _probe route di grup warehouse: 200 = semua middleware dilalui
+        // Dashboard adalah endpoint admin_gudang nyata: 200 = semua middleware dilalui
         $this->actingAs($user, 'sanctum')
-            ->getJson('/api/v1/warehouse/_probe')
-            ->assertStatus(200)
-            ->assertJsonPath('ok', true);
+            ->getJson('/api/v1/dashboard')
+            ->assertStatus(200);
     }
 
     // ── 11. Perbedaan akses berdasarkan role: admin_kasir ditolak di warehouse ─
@@ -226,7 +225,7 @@ class AuthTest extends TestCase
 
         // Middleware role:admin_gudang menolak admin_kasir → 403
         $this->actingAs($kasir, 'sanctum')
-            ->getJson('/api/v1/warehouse/_probe')
+            ->getJson('/api/v1/dashboard')
             ->assertStatus(403)
             ->assertJsonPath('message', 'Anda tidak memiliki izin untuk mengakses sumber daya ini.');
     }

@@ -2,11 +2,16 @@
 
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\DashboardController;
+use App\Http\Controllers\Api\V1\ExportController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\SaleController;
 use App\Http\Controllers\Api\V1\StockCorrectionController;
 use App\Http\Controllers\Api\V1\StockMovementController;
 use App\Http\Controllers\Api\V1\StockOpnameController;
 use App\Http\Controllers\Api\V1\StockTransactionController;
+use App\Http\Controllers\Api\V1\UserController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -73,14 +78,6 @@ Route::prefix('v1')->group(function () {
                 });
         });
 
-    // ── Warehouse probe (admin_gudang middleware test) ────────────────────
-    Route::middleware(['auth:sanctum', 'active', 'role:admin_gudang'])
-        ->prefix('warehouse')
-        ->name('api.v1.warehouse.')
-        ->group(function () {
-            Route::get('_probe', fn () => response()->json(['ok' => true]))->name('probe');
-        });
-
     // ── Stock transactions (admin_gudang only) ────────────────────────────
     Route::middleware(['auth:sanctum', 'active', 'role:admin_gudang'])
         ->name('api.v1.')
@@ -140,13 +137,65 @@ Route::prefix('v1')->group(function () {
                     Route::post('', [StockCorrectionController::class, 'store'])->name('store');
                     Route::get('{stockTransaction}', [StockCorrectionController::class, 'show'])->name('show');
                 });
+
+            // User management (admin_gudang only)
+            Route::prefix('users')
+                ->name('users.')
+                ->group(function () {
+                    Route::get('', [UserController::class, 'index'])->name('index');
+                    Route::post('', [UserController::class, 'store'])->name('store');
+                    Route::get('{user}', [UserController::class, 'show'])->name('show');
+                    Route::put('{user}', [UserController::class, 'update'])->name('update');
+                    Route::delete('{user}', [UserController::class, 'destroy'])->name('destroy');
+                    Route::post('{user}/deactivate', [UserController::class, 'deactivate'])->name('deactivate');
+                    Route::post('{user}/activate', [UserController::class, 'activate'])->name('activate');
+                });
+
+            // Dashboard
+            Route::get('dashboard', [DashboardController::class, 'index'])
+                ->name('dashboard');
+
+            // Reports
+            Route::prefix('reports')
+                ->name('reports.')
+                ->group(function () {
+                    Route::get('stock', [ReportController::class, 'stock'])->name('stock');
+                    Route::get('stock-movements', [ReportController::class, 'stockMovements'])->name('stock-movements');
+                    Route::get('stock-in', [ReportController::class, 'stockIn'])->name('stock-in');
+                    Route::get('stock-out', [ReportController::class, 'stockOut'])->name('stock-out');
+                    Route::get('stock-opnames', [ReportController::class, 'stockOpnames'])->name('stock-opnames');
+                });
+
+            // Exports (Excel + PDF)
+            Route::prefix('exports')
+                ->name('exports.')
+                ->group(function () {
+                    Route::get('stock/excel', [ExportController::class, 'stockExcel'])->name('stock.excel');
+                    Route::get('stock/pdf', [ExportController::class, 'stockPdf'])->name('stock.pdf');
+                    Route::get('stock-movements/excel', [ExportController::class, 'stockMovementsExcel'])->name('stock-movements.excel');
+                    Route::get('stock-movements/pdf', [ExportController::class, 'stockMovementsPdf'])->name('stock-movements.pdf');
+                    Route::get('stock-in/excel', [ExportController::class, 'stockInExcel'])->name('stock-in.excel');
+                    Route::get('stock-in/pdf', [ExportController::class, 'stockInPdf'])->name('stock-in.pdf');
+                    Route::get('stock-out/excel', [ExportController::class, 'stockOutExcel'])->name('stock-out.excel');
+                    Route::get('stock-out/pdf', [ExportController::class, 'stockOutPdf'])->name('stock-out.pdf');
+                    Route::get('stock-opnames/excel', [ExportController::class, 'stockOpnamesExcel'])->name('stock-opnames.excel');
+                    Route::get('stock-opnames/pdf', [ExportController::class, 'stockOpnamesPdf'])->name('stock-opnames.pdf');
+                });
         });
 
-    // ── Kasir routes — placeholder for kasir step ────────────────────────
+    // ── Kasir routes ──────────────────────────────────────────────────────
     Route::middleware(['auth:sanctum', 'active', 'role:admin_kasir'])
         ->prefix('kasir')
         ->name('api.v1.kasir.')
         ->group(function () {
-            // Product lookup, sales — added in kasir step
+            // Product lookup — kasir can search active products (shared endpoint already exists)
+            // Sales (POS)
+            Route::prefix('sales')
+                ->name('sales.')
+                ->group(function () {
+                    Route::get('', [SaleController::class, 'index'])->name('index');
+                    Route::post('', [SaleController::class, 'store'])->name('store');
+                    Route::get('{sale}', [SaleController::class, 'show'])->name('show');
+                });
         });
 });

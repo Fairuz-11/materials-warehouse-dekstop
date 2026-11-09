@@ -6,6 +6,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -17,11 +18,6 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -31,27 +27,24 @@ class User extends Authenticatable
         ];
     }
 
-    /**
-     * Determine whether the user has the given role.
-     */
     public function hasRole(string $role): bool
     {
         return $this->role === $role;
     }
 
-    /**
-     * Determine whether the user is an admin_gudang.
-     */
     public function isAdminGudang(): bool
     {
         return $this->role === 'admin_gudang';
     }
 
-    /**
-     * Determine whether the user is an admin_kasir.
-     */
     public function isAdminKasir(): bool
     {
         return $this->role === 'admin_kasir';
+    }
+
+    /** Sales made by this user when acting as cashier. */
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class, 'cashier_id');
     }
 }

@@ -65,4 +65,4 @@ class StoreStockOpnameRequest extends FormRequest
             'items.*.physical_stock.decimal' => 'Stok fisik maksimal 3 angka desimal.',
         ];
     }
-};
+}
