@@ -32,7 +32,7 @@ class StoreProductRequest extends FormRequest
             'selling_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999999999999.99', 'decimal:0,2'],
             // DECIMAL(15,3): max 12 integer digits + 3 decimal places
             'min_stock' => ['sometimes', 'numeric', 'min:0', 'max:999999999999.999', 'decimal:0,3'],
-            'photo' => ['sometimes', 'nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
+            'photo' => ['sometimes', 'nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
             'is_active' => ['sometimes', 'boolean'],
             // current_stock is never accepted — silently ignored via Fillable
         ];
@@ -45,6 +45,9 @@ class StoreProductRequest extends FormRequest
             'purchase_price.decimal' => 'Harga beli maksimal 2 angka desimal.',
             'selling_price.decimal' => 'Harga jual maksimal 2 angka desimal.',
             'min_stock.decimal' => 'Stok minimum maksimal 3 angka desimal.',
+            'photo.image' => 'File yang diunggah bukan gambar valid.',
+            'photo.mimes' => 'Format gambar harus JPG, JPEG, PNG, atau WEBP.',
+            'photo.max' => 'Ukuran gambar maksimal 10 MB.',
         ];
     }
 }

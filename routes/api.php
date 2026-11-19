@@ -75,6 +75,7 @@ Route::prefix('v1')->group(function () {
                     Route::get('{item}', [ProductController::class, 'show'])->name('show');
                     Route::put('{item}', [ProductController::class, 'update'])->name('update');
                     Route::delete('{item}', [ProductController::class, 'destroy'])->name('destroy');
+                    Route::delete('{item}/photo', [ProductController::class, 'deletePhoto'])->name('photo.destroy');
                 });
         });
 

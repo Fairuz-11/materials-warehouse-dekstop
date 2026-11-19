@@ -77,7 +77,7 @@ class ProductController extends Controller
         // Handle photo upload
         if ($request->hasFile('photo')) {
             $validated['photo_path'] = $request->file('photo')
-                ->store('products', 'public');
+                ->store('items', 'public');
         }
         unset($validated['photo']);
 
@@ -141,7 +141,7 @@ class ProductController extends Controller
                 Storage::disk('public')->delete($item->photo_path);
             }
             $validated['photo_path'] = $request->file('photo')
-                ->store('products', 'public');
+                ->store('items', 'public');
         }
         unset($validated['photo']);
 
@@ -168,6 +168,24 @@ class ProductController extends Controller
             'message' => 'Barang berhasil diperbarui.',
             'item' => new ProductResource($item),
         ]);
+    }
+
+    /**
+     * DELETE /api/v1/items/{item}/photo
+     * Removes the photo from an item without deactivating the item.
+     */
+    public function deletePhoto(Request $request, Product $item): JsonResponse
+    {
+        $this->authorize('update', $item);
+
+        if (! $item->photo_path) {
+            return response()->json(['message' => 'Barang tidak memiliki foto.'], 422);
+        }
+
+        Storage::disk('public')->delete($item->photo_path);
+        $item->update(['photo_path' => null]);
+
+        return response()->json(['message' => 'Foto barang berhasil dihapus.']);
     }
 
     /**
