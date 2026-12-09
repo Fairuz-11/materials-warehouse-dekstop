@@ -17,6 +17,7 @@ class StoreSaleRequest extends FormRequest
         return [
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'idempotency_key' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'amount_paid' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => [
                 'required',
@@ -34,6 +35,7 @@ class StoreSaleRequest extends FormRequest
             'items.min' => 'Penjualan harus memiliki setidaknya satu barang.',
             'items.*.product_id.exists' => 'Barang tidak ditemukan atau sudah tidak aktif.',
             'items.*.quantity.gt' => 'Kuantitas harus lebih dari nol.',
+            'amount_paid.min' => 'Jumlah bayar tidak boleh negatif.',
         ];
     }
 }

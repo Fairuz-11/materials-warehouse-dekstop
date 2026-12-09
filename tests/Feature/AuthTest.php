@@ -282,4 +282,46 @@ class AuthTest extends TestCase
         $this->withToken($plainTextToken)->getJson('/api/v1/auth/me')
             ->assertStatus(401);
     }
+
+    // ── 14. Rate limiting login — percobaan ke-7 mendapat 429 ────────────
+
+    public function test_rate_limiting_login_mendapat_429_setelah_batas(): void
+    {
+        $this->makeUser();
+
+        // Kirim 6 percobaan gagal — semua harus 422
+        for ($i = 0; $i < 6; $i++) {
+            $this->postLogin($this->loginPayload(['password' => 'salah_password']))
+                ->assertStatus(422);
+        }
+
+        // Percobaan ke-7 harus kena rate limit — 429
+        $this->postLogin($this->loginPayload(['password' => 'salah_password']))
+            ->assertStatus(429)
+            ->assertJsonPath('message', 'Terlalu banyak percobaan login. Coba lagi dalam 1 menit.');
+    }
+
+    // ── 15. Rate limiting tidak memblokir login yang benar setelah reset ──
+
+    public function test_login_berhasil_tidak_terpengaruh_rate_limit_dengan_key_berbeda(): void
+    {
+        // Buat user dengan username berbeda — key rate limiter = username|ip,
+        // sehingga percobaan user lain tidak mempengaruhi user ini.
+        $this->makeUser(['username' => 'user_lain']);
+        $validUser = $this->makeUser(['username' => 'user_valid']);
+
+        // 6 percobaan gagal untuk user_lain
+        for ($i = 0; $i < 6; $i++) {
+            $this->postJson('/api/v1/auth/login', [
+                'username' => 'user_lain',
+                'password' => 'salah',
+            ]);
+        }
+
+        // Login user_valid dengan kredensial benar — tidak terkena rate limit
+        $this->postLogin([
+            'username' => 'user_valid',
+            'password' => 'password123',
+        ])->assertStatus(200);
+    }
 }

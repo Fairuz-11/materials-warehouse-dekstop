@@ -17,7 +17,15 @@ class SaleResource extends JsonResource
                 'name' => $this->cashier?->name,
             ],
             'total_amount' => $this->total_amount,
+            'amount_paid' => $this->amount_paid,
+            'change_amount' => $this->change_amount,
             'note' => $this->note,
+            'is_cancelled' => $this->isCancelled(),
+            'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            'cancelled_by' => $this->whenLoaded('cancelledBy', fn () => $this->cancelledBy ? [
+                'id' => $this->cancelledBy->id,
+                'name' => $this->cancelledBy->name,
+            ] : null),
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item) => [
                 'id' => $item->id,
                 'product' => [

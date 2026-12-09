@@ -30,6 +30,7 @@ class SaleController extends Controller
         $request->validate([
             'date_from' => ['sometimes', 'date'],
             'date_to' => ['sometimes', 'date', 'after_or_equal:date_from'],
+            'is_cancelled' => ['sometimes', 'boolean'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -42,6 +43,13 @@ class SaleController extends Controller
         }
         if ($request->filled('date_to')) {
             $query->whereDate('created_at', '<=', $request->date_to);
+        }
+        if ($request->has('is_cancelled')) {
+            if ($request->boolean('is_cancelled')) {
+                $query->whereNotNull('cancelled_at');
+            } else {
+                $query->whereNull('cancelled_at');
+            }
         }
 
         $perPage = min((int) $request->input('per_page', 15), 100);
@@ -79,8 +87,36 @@ class SaleController extends Controller
             abort(403, 'Anda hanya dapat melihat penjualan milik Anda sendiri.');
         }
 
-        $sale->load(['cashier:id,name', 'items.product:id,code,name,unit']);
+        $sale->load(['cashier:id,name', 'items.product:id,code,name,unit', 'cancelledBy:id,name']);
 
         return response()->json(['sale' => new SaleResource($sale)]);
+    }
+
+    /**
+     * POST /api/v1/kasir/sales/{sale}/cancel
+     * Kasir can only cancel their own sales.
+     */
+    public function cancel(Request $request, Sale $sale): JsonResponse
+    {
+        if ($sale->cashier_id !== $request->user()->id) {
+            abort(403, 'Anda hanya dapat membatalkan penjualan milik Anda sendiri.');
+        }
+
+        if ($sale->isCancelled()) {
+            return response()->json(['message' => 'Penjualan ini sudah dibatalkan sebelumnya.'], 422);
+        }
+
+        try {
+            $cancelled = $this->saleService->cancelSale($sale, $request->user());
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $cancelled->load(['cashier:id,name', 'items.product:id,code,name,unit', 'cancelledBy:id,name']);
+
+        return response()->json([
+            'message' => 'Penjualan berhasil dibatalkan dan stok telah dipulihkan.',
+            'sale' => new SaleResource($cancelled),
+        ]);
     }
 }

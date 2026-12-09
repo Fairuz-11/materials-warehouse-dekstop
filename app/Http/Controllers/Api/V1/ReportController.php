@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\Api\V1\SaleReportResource;
 use App\Http\Resources\Api\V1\StockInReportResource;
 use App\Http\Resources\Api\V1\StockMovementResource;
 use App\Http\Resources\Api\V1\StockOpnameReportResource;
 use App\Http\Resources\Api\V1\StockOutReportResource;
 use App\Http\Resources\Api\V1\StockReportResource;
 use App\Models\Product;
+use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\StockOpname;
 use App\Models\StockTransaction;
@@ -88,7 +90,7 @@ class ReportController extends Controller
             'date_to' => ['sometimes', 'date', 'after_or_equal:date_from'],
             'product_id' => ['sometimes', 'integer', 'exists:products,id'],
             'category_id' => ['sometimes', 'integer', 'exists:categories,id'],
-            'movement_type' => ['sometimes', 'string', 'in:stock_in,stock_out,stock_opname,correction'],
+            'movement_type' => ['sometimes', 'string', 'in:stock_in,stock_out,stock_opname,correction,sale,sale_void'],
             'user_id' => ['sometimes', 'integer', 'exists:users,id'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
@@ -267,5 +269,46 @@ class ReportController extends Controller
         $perPage = min((int) $request->input('per_page', 15), 100);
 
         return StockOpnameReportResource::collection($query->paginate($perPage));
+    }
+
+    // ── 6. Laporan penjualan ──────────────────────────────────────────────
+
+    /**
+     * GET /api/v1/reports/sales
+     *
+     * Filters: date_from, date_to, cashier_id, include_cancelled, per_page
+     * Admin gudang only (enforced by route middleware).
+     */
+    public function sales(Request $request): AnonymousResourceCollection
+    {
+        $request->validate([
+            'date_from' => ['sometimes', 'date'],
+            'date_to' => ['sometimes', 'date', 'after_or_equal:date_from'],
+            'cashier_id' => ['sometimes', 'integer', 'exists:users,id'],
+            'include_cancelled' => ['sometimes', 'boolean'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $query = Sale::with(['cashier:id,name', 'cancelledBy:id,name', 'items.product:id,code,name,unit'])
+            ->withCount('items')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->date_to);
+        }
+        if ($request->filled('cashier_id')) {
+            $query->where('cashier_id', (int) $request->cashier_id);
+        }
+        if (! $request->boolean('include_cancelled', false)) {
+            $query->whereNull('cancelled_at');
+        }
+
+        $perPage = min((int) $request->input('per_page', 15), 100);
+
+        return SaleReportResource::collection($query->paginate($perPage));
     }
 }

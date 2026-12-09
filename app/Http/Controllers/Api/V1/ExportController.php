@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exports\SaleExport;
 use App\Exports\StockInExport;
 use App\Exports\StockMovementExport;
 use App\Exports\StockOpnameExport;
@@ -9,6 +10,7 @@ use App\Exports\StockOutExport;
 use App\Exports\StockReportExport;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\StockOpname;
 use App\Models\StockTransaction;
@@ -45,7 +47,7 @@ class ExportController extends Controller
                 'date_to' => ['sometimes', 'date'],
                 'product_id' => ['sometimes', 'integer'],
                 'category_id' => ['sometimes', 'integer'],
-                'movement_type' => ['sometimes', 'string', 'in:stock_in,stock_out,stock_opname,correction'],
+                'movement_type' => ['sometimes', 'string', 'in:stock_in,stock_out,stock_opname,correction,sale,sale_void'],
                 'user_id' => ['sometimes', 'integer'],
             ],
             'stock-in', 'stock-out' => [
@@ -61,6 +63,12 @@ class ExportController extends Controller
                 'status' => ['sometimes', 'string', 'in:draft,confirmed,cancelled'],
                 'user_id' => ['sometimes', 'integer'],
                 'product_id' => ['sometimes', 'integer'],
+            ],
+            'sales' => [
+                'date_from' => ['sometimes', 'date'],
+                'date_to' => ['sometimes', 'date'],
+                'cashier_id' => ['sometimes', 'integer'],
+                'include_cancelled' => ['sometimes', 'boolean'],
             ],
             default => [],
         };
@@ -156,6 +164,21 @@ class ExportController extends Controller
                 productId: $filters['product_id'] ?? null,
             ),
             $this->fileName('stock-opnames', 'xlsx'),
+        );
+    }
+
+    public function salesExcel(Request $request): BinaryFileResponse
+    {
+        $filters = $this->validateReport($request, 'sales');
+
+        return Excel::download(
+            new SaleExport(
+                dateFrom: $filters['date_from'] ?? null,
+                dateTo: $filters['date_to'] ?? null,
+                cashierId: isset($filters['cashier_id']) ? (int) $filters['cashier_id'] : null,
+                includeCancelled: (bool) ($filters['include_cancelled'] ?? false),
+            ),
+            $this->fileName('sales', 'xlsx'),
         );
     }
 
@@ -287,6 +310,33 @@ class ExportController extends Controller
         return $this->generatePdf('exports.pdf.stock-opname-report', [
             'opnames' => $query->get(),
             'fileName' => $this->fileName('stock-opnames', 'pdf'),
+        ]);
+    }
+
+    public function salesPdf(Request $request): StreamedResponse
+    {
+        $filters = $this->validateReport($request, 'sales');
+
+        $query = Sale::with(['cashier:id,name', 'cancelledBy:id,name'])
+            ->withCount('items')
+            ->orderByDesc('created_at');
+
+        if ($filters['date_from'] ?? null) {
+            $query->whereDate('created_at', '>=', $filters['date_from']);
+        }
+        if ($filters['date_to'] ?? null) {
+            $query->whereDate('created_at', '<=', $filters['date_to']);
+        }
+        if (isset($filters['cashier_id'])) {
+            $query->where('cashier_id', (int) $filters['cashier_id']);
+        }
+        if (! ($filters['include_cancelled'] ?? false)) {
+            $query->whereNull('cancelled_at');
+        }
+
+        return $this->generatePdf('exports.pdf.sale-report', [
+            'sales' => $query->get(),
+            'fileName' => $this->fileName('sales', 'pdf'),
         ]);
     }
 

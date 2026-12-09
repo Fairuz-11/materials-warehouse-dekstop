@@ -37,7 +37,7 @@ class StockMovementController extends Controller
             'movement_type' => [
                 'sometimes',
                 'string',
-                'in:stock_in,stock_out,stock_opname,correction',
+                'in:stock_in,stock_out,stock_opname,correction,sale,sale_void',
             ],
             'user_id' => ['sometimes', 'integer', 'exists:users,id'],
             'date_from' => ['sometimes', 'date'],

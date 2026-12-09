@@ -33,7 +33,9 @@ Route::prefix('v1')->group(function () {
 
     // ── Auth (public) ────────────────────────────────────────────────────
     Route::prefix('auth')->name('api.v1.auth.')->group(function () {
-        Route::post('login', [AuthController::class, 'login'])->name('login');
+        Route::post('login', [AuthController::class, 'login'])
+            ->middleware('throttle:login')
+            ->name('login');
     });
 
     // ── Auth (protected) ─────────────────────────────────────────────────
@@ -165,6 +167,7 @@ Route::prefix('v1')->group(function () {
                     Route::get('stock-in', [ReportController::class, 'stockIn'])->name('stock-in');
                     Route::get('stock-out', [ReportController::class, 'stockOut'])->name('stock-out');
                     Route::get('stock-opnames', [ReportController::class, 'stockOpnames'])->name('stock-opnames');
+                    Route::get('sales', [ReportController::class, 'sales'])->name('sales');
                 });
 
             // Exports (Excel + PDF)
@@ -181,6 +184,8 @@ Route::prefix('v1')->group(function () {
                     Route::get('stock-out/pdf', [ExportController::class, 'stockOutPdf'])->name('stock-out.pdf');
                     Route::get('stock-opnames/excel', [ExportController::class, 'stockOpnamesExcel'])->name('stock-opnames.excel');
                     Route::get('stock-opnames/pdf', [ExportController::class, 'stockOpnamesPdf'])->name('stock-opnames.pdf');
+                    Route::get('sales/excel', [ExportController::class, 'salesExcel'])->name('sales.excel');
+                    Route::get('sales/pdf', [ExportController::class, 'salesPdf'])->name('sales.pdf');
                 });
         });
 
@@ -197,6 +202,7 @@ Route::prefix('v1')->group(function () {
                     Route::get('', [SaleController::class, 'index'])->name('index');
                     Route::post('', [SaleController::class, 'store'])->name('store');
                     Route::get('{sale}', [SaleController::class, 'show'])->name('show');
+                    Route::post('{sale}/cancel', [SaleController::class, 'cancel'])->name('cancel');
                 });
         });
 });
