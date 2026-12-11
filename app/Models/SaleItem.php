@@ -17,6 +17,12 @@ class SaleItem extends Model
         'subtotal',
         'stock_before',
         'stock_after',
+        // ── Multi-unit snapshot columns (nullable — legacy rows have NULL) ──
+        'unit_id',
+        'quantity_base',
+        'conversion_factor_snapshot',
+        'unit_name_snapshot',
+        'unit_price_snapshot',
     ];
 
     protected function casts(): array
@@ -27,6 +33,9 @@ class SaleItem extends Model
             'subtotal' => 'decimal:2',
             'stock_before' => 'decimal:3',
             'stock_after' => 'decimal:3',
+            'quantity_base' => 'decimal:3',
+            'conversion_factor_snapshot' => 'decimal:6',
+            'unit_price_snapshot' => 'decimal:2',
         ];
     }
 

@@ -32,6 +32,9 @@ class ProductListResource extends JsonResource
             'photo_url' => $this->photo_path
                 ? url('storage/'.$this->photo_path)
                 : null,
+            // Active units — compact list for the kasir unit-selector.
+            // NULL when not eagerly loaded (maintains backward compat).
+            'units' => ProductUnitResource::collection($this->whenLoaded('activeUnits')),
         ];
     }
 }

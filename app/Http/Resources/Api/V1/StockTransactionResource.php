@@ -30,7 +30,13 @@ class StockTransactionResource extends JsonResource
                         'name' => $item->product?->name,
                         'unit' => $item->product?->unit,
                     ],
+                    // quantity = amount in the user-chosen unit (display)
                     'quantity' => $item->quantity,
+                    // quantity_base = amount in base unit (what actually changed stock)
+                    // NULL for legacy rows created before multi-unit feature
+                    'quantity_base' => $item->quantity_base,
+                    'unit_name_snapshot' => $item->unit_name_snapshot,
+                    'conversion_factor_snapshot' => $item->conversion_factor_snapshot,
                     'purchase_price' => $item->purchase_price,
                     'total_purchase' => $item->total_purchase,
                     'stock_before' => $item->stock_before,

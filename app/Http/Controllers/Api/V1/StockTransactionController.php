@@ -305,8 +305,16 @@ class StockTransactionController extends Controller
 
     /**
      * Insert StockTransactionItem rows for a given transaction.
+     *
+     * unit_id is persisted on the draft row so StockService can read it
+     * at confirmation time to apply the correct conversion factor.
+     *
      * stock_before and stock_after are set to 0 as placeholders;
      * StockService fills the real values at confirmation time.
+     *
+     * quantity_base, conversion_factor_snapshot, and unit_name_snapshot are
+     * intentionally left NULL here — they are written by StockService
+     * during confirmTransaction() after the product lock is acquired.
      */
     private function createItems(int $transactionId, array $items, string $type): void
     {
@@ -318,6 +326,7 @@ class StockTransactionController extends Controller
             StockTransactionItem::create([
                 'stock_transaction_id' => $transactionId,
                 'product_id' => $item['product_id'],
+                'unit_id' => $item['unit_id'] ?? null,
                 'quantity' => $quantity,
                 'purchase_price' => $purchasePrice,
                 'total_purchase' => $totalPurchase,

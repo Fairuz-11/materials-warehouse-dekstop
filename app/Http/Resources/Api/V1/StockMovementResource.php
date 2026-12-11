@@ -27,7 +27,12 @@ class StockMovementResource extends JsonResource
                 'unit' => $this->product?->unit,
             ],
             'movement_type' => $this->movement_type,
+            // quantity = signed change in base unit
             'quantity' => $this->quantity,
+            // quantity_base = absolute amount in base unit (NULL for legacy rows)
+            'quantity_base' => $this->quantity_base,
+            // unit_name_snapshot = unit used at the time of the transaction (NULL = base unit)
+            'unit_name_snapshot' => $this->unit_name_snapshot,
             'stock_before' => $this->stock_before,
             'stock_after' => $this->stock_after,
             'reason' => $this->reason,

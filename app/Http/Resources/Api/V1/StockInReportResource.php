@@ -22,7 +22,12 @@ class StockInReportResource extends JsonResource
                 'unit' => $this->product?->unit,
                 'category' => $this->product?->category?->name,
             ],
+            // quantity = amount in the unit used at time of transaction
             'quantity' => $this->quantity,
+            // quantity_base = amount in base unit (NULL for legacy rows)
+            'quantity_base' => $this->quantity_base,
+            'unit_name_snapshot' => $this->unit_name_snapshot,
+            'conversion_factor_snapshot' => $this->conversion_factor_snapshot,
             'purchase_price' => $this->purchase_price,
             'total_purchase' => $this->total_purchase,
             'reason' => $tx?->reason,

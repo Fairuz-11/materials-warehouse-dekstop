@@ -5,7 +5,8 @@
             <th>Kode Barang</th>
             <th>Nama Barang</th>
             <th>Jenis Pergerakan</th>
-            <th>Kuantitas</th>
+            <th>Sat. Transaksi</th>
+            <th>Jml Dasar (Sat. Dasar)</th>
             <th>Stok Sebelum</th>
             <th>Stok Sesudah</th>
             <th>Alasan</th>
@@ -20,7 +21,8 @@
                 <td>{{ $movement->product?->code }}</td>
                 <td>{{ $movement->product?->name }}</td>
                 <td>{{ $movement->movement_type }}</td>
-                <td>{{ $movement->quantity }}</td>
+                <td>{{ $movement->unit_name_snapshot ?? $movement->product?->unit ?? '-' }}</td>
+                <td>{{ abs((float) ($movement->quantity_base ?? $movement->quantity)) }} {{ $movement->product?->unit }}</td>
                 <td>{{ $movement->stock_before }}</td>
                 <td>{{ $movement->stock_after }}</td>
                 <td>{{ $movement->reason ?? '-' }}</td>

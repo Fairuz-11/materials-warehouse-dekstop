@@ -29,6 +29,10 @@ class StockMovement extends Model
         'stock_after',
         'reason',
         'user_id',
+        // ── Multi-unit snapshot columns (nullable — legacy rows have NULL) ──
+        'unit_id',
+        'quantity_base',
+        'unit_name_snapshot',
     ];
 
     protected function casts(): array
@@ -37,6 +41,7 @@ class StockMovement extends Model
             'quantity' => 'decimal:3',
             'stock_before' => 'decimal:3',
             'stock_after' => 'decimal:3',
+            'quantity_base' => 'decimal:3',
             'created_at' => 'datetime',
         ];
     }

@@ -34,7 +34,11 @@ class SaleReportResource extends JsonResource
                     'name' => $item->product?->name,
                     'unit' => $item->product?->unit,
                 ],
+                // quantity = amount in the user-chosen unit (display)
                 'quantity' => $item->quantity,
+                // quantity_base = amount in base unit (NULL for legacy rows)
+                'quantity_base' => $item->quantity_base,
+                'unit_name_snapshot' => $item->unit_name_snapshot,
                 'unit_price' => $item->unit_price,
                 'subtotal' => $item->subtotal,
             ])),

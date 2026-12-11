@@ -32,7 +32,7 @@ class ProductController extends Controller
     {
         $this->authorize('viewAny', Product::class);
 
-        $query = Product::with('category')
+        $query = Product::with(['category', 'activeUnits'])
             ->orderBy('name');
 
         // Role-based visibility
@@ -82,7 +82,7 @@ class ProductController extends Controller
         unset($validated['photo']);
 
         $product = Product::create($validated);
-        $product->load('category');
+        $product->load(['category', 'activeUnits']);
 
         return response()->json([
             'message' => 'Barang berhasil ditambahkan.',
@@ -97,7 +97,7 @@ class ProductController extends Controller
     {
         $this->authorize('view', $item);
 
-        $item->load(['category', 'priceHistories.changedBy']);
+        $item->load(['category', 'activeUnits', 'priceHistories.changedBy']);
 
         return response()->json([
             'item' => new ProductResource($item),
@@ -162,7 +162,7 @@ class ProductController extends Controller
             ]);
         }
 
-        $item->load(['category', 'priceHistories.changedBy']);
+        $item->load(['category', 'activeUnits', 'priceHistories.changedBy']);
 
         return response()->json([
             'message' => 'Barang berhasil diperbarui.',
@@ -229,7 +229,7 @@ class ProductController extends Controller
 
         $term = $request->input('q');
 
-        $query = Product::with('category')
+        $query = Product::with(['category', 'activeUnits'])
             ->where(function ($q) use ($term) {
                 $q->where('name', 'like', '%'.$term.'%')
                     ->orWhere('code', 'like', '%'.$term.'%')

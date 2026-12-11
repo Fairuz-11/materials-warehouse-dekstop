@@ -21,6 +21,11 @@ class StockTransactionItem extends Model
         'total_purchase',
         'stock_before',
         'stock_after',
+        // ── Multi-unit snapshot columns (nullable — legacy rows have NULL) ──
+        'unit_id',
+        'quantity_base',
+        'conversion_factor_snapshot',
+        'unit_name_snapshot',
     ];
 
     protected function casts(): array
@@ -31,6 +36,8 @@ class StockTransactionItem extends Model
             'total_purchase' => 'decimal:2',
             'stock_before' => 'decimal:3',
             'stock_after' => 'decimal:3',
+            'quantity_base' => 'decimal:3',
+            'conversion_factor_snapshot' => 'decimal:6',
         ];
     }
 

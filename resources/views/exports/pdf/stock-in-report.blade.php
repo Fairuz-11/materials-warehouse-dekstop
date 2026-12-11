@@ -18,7 +18,7 @@
         <thead>
             <tr>
                 <th>No. Transaksi</th><th>Tanggal</th><th>Kode</th><th>Nama</th>
-                <th>Kategori</th><th>Satuan</th><th>Jumlah</th>
+                <th>Kategori</th><th>Sat. Transaksi</th><th>Jml Transaksi</th><th>Jml Dasar</th>
                 <th>Harga Beli</th><th>Total</th><th>Alasan</th><th>User</th>
             </tr>
         </thead>
@@ -30,8 +30,9 @@
                 <td>{{ $item->product?->code }}</td>
                 <td>{{ $item->product?->name }}</td>
                 <td>{{ $item->product?->category?->name }}</td>
-                <td>{{ $item->product?->unit }}</td>
-                <td>{{ $item->quantity }}</td>
+                <td>{{ $item->unit_name_snapshot ?? $item->product?->unit }}</td>
+                <td>{{ $item->quantity }} {{ $item->unit_name_snapshot ?? $item->product?->unit }}</td>
+                <td>{{ $item->quantity_base ?? $item->quantity }} {{ $item->product?->unit }}</td>
                 <td>{{ $item->purchase_price ?? '-' }}</td>
                 <td>{{ $item->total_purchase ?? '-' }}</td>
                 <td>{{ $item->stockTransaction?->reason ?? '-' }}</td>

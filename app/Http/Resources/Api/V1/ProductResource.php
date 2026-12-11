@@ -31,6 +31,9 @@ class ProductResource extends JsonResource
             'price_histories' => PriceHistoryResource::collection(
                 $this->whenLoaded('priceHistories')
             ),
+            // Active units for this product — kasir uses these to select a unit when selling.
+            // Loaded via ProductController::show(); NULL when relation is not eagerly loaded.
+            'units' => ProductUnitResource::collection($this->whenLoaded('activeUnits')),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

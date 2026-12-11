@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\InsufficientStockException;
 use App\Models\Product;
+use App\Models\ProductUnit;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockMovement;
@@ -16,15 +17,27 @@ use RuntimeException;
  *
  * CREATE:
  *   A sale is immediately confirmed — no draft state.
- *   Each item locks its product row (lockForUpdate), checks stock,
- *   records a StockMovement, and updates products.current_stock.
- *   All within one DB transaction.
+ *   Each item locks its product row (lockForUpdate), resolves the chosen
+ *   unit (unit_id), computes quantity_base via BCMath, deducts stock in
+ *   base units, records a StockMovement, and saves unit snapshots on the
+ *   SaleItem. All within one DB transaction.
+ *
+ *   Unit resolution:
+ *     - unit_id NULL  → factor 1, price from products.selling_price (legacy)
+ *     - unit_id set   → factor from product_units.conversion_factor,
+ *                       price from product_units.selling_price with
+ *                       fallback to products.selling_price
  *
  * CANCEL (Opsi A — direct restock):
- *   Each item is reversed: product is locked, stock restored, a
- *   corrective StockMovement (positive quantity, movement_type = 'sale_void')
- *   is inserted. The sale is flagged with cancelled_at / cancelled_by.
- *   All in one DB transaction — rollback on any failure.
+ *   Each item is reversed using the STORED quantity_base (fallback to
+ *   quantity for legacy rows created before multi-unit). The current
+ *   conversion_factor is NEVER used for cancellation — restock always
+ *   matches what was originally deducted. A corrective StockMovement
+ *   (positive quantity, movement_type = 'sale_void') is inserted.
+ *
+ * DEADLOCK PREVENTION:
+ *   Items are processed in product_id ASC order in both create and cancel,
+ *   matching StockService's locking discipline.
  */
 class SaleService
 {
@@ -37,7 +50,7 @@ class SaleService
      *     note: string|null,
      *     idempotency_key: string|null,
      *     amount_paid: float|null,
-     *     items: array<array{product_id: int, quantity: float}>
+     *     items: array<array{product_id: int, quantity: float, unit_id: int|null}>
      * } $data
      *
      * @throws InsufficientStockException
@@ -66,7 +79,7 @@ class SaleService
                 'idempotency_key' => $data['idempotency_key'] ?? null,
             ]);
 
-            $totalAmount = 0;
+            $totalAmount = '0';
 
             foreach ($sortedItems as $itemData) {
                 $product = Product::lockForUpdate()->findOrFail($itemData['product_id']);
@@ -75,26 +88,73 @@ class SaleService
                     throw new RuntimeException("Barang '{$product->name}' sudah tidak aktif.");
                 }
 
-                $qty = (float) $itemData['quantity'];
+                // ── Resolve unit ──────────────────────────────────────────
+                $unitId = $itemData['unit_id'] ?? null;
+                $factor = '1.000000'; // base-unit default (legacy)
+                $unitNameSnapshot = null;
+                $unitIdSnapshot = null;
+
+                if ($unitId !== null) {
+                    $unit = ProductUnit::find($unitId);
+
+                    if (! $unit || (int) $unit->product_id !== (int) $product->id) {
+                        throw new RuntimeException(
+                            "Satuan (ID {$unitId}) tidak dimiliki oleh barang '{$product->name}'."
+                        );
+                    }
+
+                    if (! $unit->is_active) {
+                        throw new RuntimeException(
+                            "Satuan '{$unit->name}' untuk barang '{$product->name}' sudah tidak aktif."
+                        );
+                    }
+
+                    $factor = (string) $unit->conversion_factor;
+                    $unitNameSnapshot = $unit->name;
+                    $unitIdSnapshot = $unit->id;
+                }
+
+                // ── quantity_base via BCMath — no float rounding error ─────
+                $qty = (string) $itemData['quantity'];
+                $quantityBase = bcmul($qty, $factor, 3);
+
+                // ── Stock deduction in base units ─────────────────────────
                 $stockBefore = (float) $product->current_stock;
-                $stockAfter = $stockBefore - $qty;
+                $stockAfter = round($stockBefore - (float) $quantityBase, 3);
 
                 if ($stockAfter < 0) {
                     throw new InsufficientStockException(
                         "Stok barang '{$product->name}' tidak mencukupi. "
-                        ."Stok: {$stockBefore}, dibutuhkan: {$qty}."
+                        ."Stok: {$stockBefore}, dibutuhkan: {$quantityBase}"
+                        .($unitNameSnapshot ? " ({$qty} {$unitNameSnapshot})." : '.')
                     );
                 }
 
-                $unitPrice = (float) ($product->selling_price ?? 0);
-                $subtotal = round($qty * $unitPrice, 2);
-                $totalAmount += $subtotal;
+                // ── Price: from the selected unit, fallback to product ────
+                $unitPrice = null;
+                if ($unitId !== null) {
+                    $unit = ProductUnit::find($unitId);
+                    $unitPrice = $unit->selling_price !== null
+                        ? (string) $unit->selling_price
+                        : ($product->selling_price !== null ? (string) $product->selling_price : '0');
+                } else {
+                    $unitPrice = (string) ($product->selling_price ?? 0);
+                }
+
+                // subtotal = quantity × unit_price, in BCMath (2 dp)
+                $subtotal = bcmul($qty, $unitPrice, 2);
+                $totalAmount = bcadd($totalAmount, $subtotal, 2);
 
                 SaleItem::create([
                     'sale_id' => $sale->id,
                     'product_id' => $product->id,
-                    'quantity' => $qty,
+                    'unit_id' => $unitIdSnapshot,
+                    'quantity' => $itemData['quantity'],
+                    'quantity_base' => $quantityBase,
+                    'conversion_factor_snapshot' => $factor,
+                    'unit_name_snapshot' => $unitNameSnapshot,
                     'unit_price' => $unitPrice,
+                    'unit_price_snapshot' => $unitPrice,
                     'subtotal' => $subtotal,
                     'stock_before' => $stockBefore,
                     'stock_after' => $stockAfter,
@@ -105,11 +165,14 @@ class SaleService
                     'source_type' => Sale::class,
                     'source_id' => $sale->id,
                     'movement_type' => 'sale',
-                    'quantity' => -$qty,
+                    'quantity' => -$quantityBase,   // signed, base unit
                     'stock_before' => $stockBefore,
                     'stock_after' => $stockAfter,
                     'reason' => $data['note'] ?? null,
                     'user_id' => $cashier->id,
+                    'unit_id' => $unitIdSnapshot,
+                    'quantity_base' => $quantityBase,
+                    'unit_name_snapshot' => $unitNameSnapshot,
                 ]);
 
                 $product->getConnection()
@@ -122,13 +185,15 @@ class SaleService
 
             // Validate payment covers the total — checked here (not in FormRequest)
             // because total is only known after all items are processed.
-            if ($amountPaid !== null && $amountPaid < $totalAmount) {
+            if ($amountPaid !== null && bccomp((string) $amountPaid, $totalAmount, 2) === -1) {
                 throw new RuntimeException(
                     "Jumlah pembayaran ({$amountPaid}) kurang dari total transaksi ({$totalAmount})."
                 );
             }
 
-            $changeAmount = $amountPaid !== null ? round($amountPaid - $totalAmount, 2) : null;
+            $changeAmount = $amountPaid !== null
+                ? bcsub((string) $amountPaid, $totalAmount, 2)
+                : null;
 
             $sale->update([
                 'total_amount' => $totalAmount,
@@ -142,8 +207,10 @@ class SaleService
     /**
      * Cancel a confirmed sale and restore stock (Opsi A — direct restock).
      *
-     * Each item creates a 'sale_void' StockMovement with positive quantity.
-     * The sale is flagged but kept as an immutable audit record.
+     * Restock uses the STORED quantity_base (with fallback to quantity for
+     * legacy rows). The CURRENT conversion factor is never consulted —
+     * the restock always matches exactly what was deducted at sale time,
+     * even if the unit's factor has since been edited.
      *
      * @throws RuntimeException when sale is already cancelled
      */
@@ -163,19 +230,29 @@ class SaleService
             foreach ($items as $item) {
                 $product = Product::lockForUpdate()->findOrFail($item->product_id);
 
+                // Restock from the STORED base quantity.
+                // Legacy rows (created before multi-unit) have NULL quantity_base —
+                // fall back to quantity which was itself in base units.
+                $restoreBase = $item->quantity_base !== null
+                    ? (string) $item->quantity_base
+                    : (string) $item->quantity;
+
                 $stockBefore = (float) $product->current_stock;
-                $stockAfter = $stockBefore + (float) $item->quantity;
+                $stockAfter = round($stockBefore + (float) $restoreBase, 3);
 
                 StockMovement::create([
                     'product_id' => $product->id,
                     'source_type' => Sale::class,
                     'source_id' => $lockedSale->id,
                     'movement_type' => 'sale_void',
-                    'quantity' => (float) $item->quantity,  // positive — restoring stock
+                    'quantity' => $restoreBase,  // positive — restoring stock (base unit)
                     'stock_before' => $stockBefore,
                     'stock_after' => $stockAfter,
                     'reason' => "Pembatalan penjualan #{$lockedSale->sale_number}",
                     'user_id' => $cancelledBy->id,
+                    'unit_id' => $item->unit_id,
+                    'quantity_base' => $item->quantity_base,
+                    'unit_name_snapshot' => $item->unit_name_snapshot,
                 ]);
 
                 $product->getConnection()

@@ -26,6 +26,7 @@
                 <th>Tanggal</th>
                 <th>Kasir</th>
                 <th>Item</th>
+                <th>Detail (Satuan Transaksi)</th>
                 <th class="text-right">Total (Rp)</th>
                 <th class="text-right">Dibayar (Rp)</th>
                 <th class="text-right">Kembalian (Rp)</th>
@@ -40,6 +41,15 @@
                     <td>{{ $sale->created_at?->format('d/m/Y H:i') }}</td>
                     <td>{{ $sale->cashier?->name ?? '-' }}</td>
                     <td class="text-right">{{ $sale->items_count }}</td>
+                    <td>
+                        @foreach ($sale->items as $item)
+                            {{ rtrim(rtrim($item->quantity, '0'), '.') }} {{ $item->unit_name_snapshot ?? $item->product?->unit }}
+                            @if ($item->quantity_base !== null && (float) $item->quantity_base !== (float) $item->quantity)
+                                ({{ rtrim(rtrim($item->quantity_base, '0'), '.') }} {{ $item->product?->unit }})
+                            @endif
+                            {{ $loop->last ? '' : '; ' }}
+                        @endforeach
+                    </td>
                     <td class="text-right">{{ number_format($sale->total_amount, 0, ',', '.') }}</td>
                     <td class="text-right">
                         {{ $sale->amount_paid !== null ? number_format($sale->amount_paid, 0, ',', '.') : '-' }}

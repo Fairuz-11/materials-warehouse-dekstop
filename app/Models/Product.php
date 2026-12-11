@@ -45,6 +45,21 @@ class Product extends Model
         return $this->hasMany(ProductPriceHistory::class);
     }
 
+    /** All units defined for this product, ordered base-first then by name. */
+    public function units(): HasMany
+    {
+        return $this->hasMany(ProductUnit::class)->orderByDesc('is_base_unit')->orderBy('name');
+    }
+
+    /** Active units only — used by requests and resources. */
+    public function activeUnits(): HasMany
+    {
+        return $this->hasMany(ProductUnit::class)
+            ->where('is_active', true)
+            ->orderByDesc('is_base_unit')
+            ->orderBy('name');
+    }
+
     /** Scope: active products only. */
     public function scopeActive(Builder $query): Builder
     {

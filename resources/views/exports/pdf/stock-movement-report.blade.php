@@ -18,7 +18,8 @@
         <thead>
             <tr>
                 <th>Tanggal</th><th>Kode</th><th>Nama</th><th>Jenis</th>
-                <th>Kuantitas</th><th>Stok Sebelum</th><th>Stok Sesudah</th>
+                <th>Sat. Transaksi</th><th>Jml Dasar</th>
+                <th>Stok Sebelum</th><th>Stok Sesudah</th>
                 <th>Alasan</th><th>No. Transaksi</th><th>Pengguna</th>
             </tr>
         </thead>
@@ -29,7 +30,8 @@
                 <td>{{ $m->product?->code }}</td>
                 <td>{{ $m->product?->name }}</td>
                 <td>{{ $m->movement_type }}</td>
-                <td>{{ $m->quantity }}</td>
+                <td>{{ $m->unit_name_snapshot ?? $m->product?->unit ?? '-' }}</td>
+                <td>{{ abs((float) ($m->quantity_base ?? $m->quantity)) }} {{ $m->product?->unit }}</td>
                 <td>{{ $m->stock_before }}</td>
                 <td>{{ $m->stock_after }}</td>
                 <td>{{ $m->reason ?? '-' }}</td>

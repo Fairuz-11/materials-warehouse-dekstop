@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\ExportController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\Api\V1\ProductUnitController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\SaleController;
 use App\Http\Controllers\Api\V1\StockCorrectionController;
@@ -78,6 +79,16 @@ Route::prefix('v1')->group(function () {
                     Route::put('{item}', [ProductController::class, 'update'])->name('update');
                     Route::delete('{item}', [ProductController::class, 'destroy'])->name('destroy');
                     Route::delete('{item}/photo', [ProductController::class, 'deletePhoto'])->name('photo.destroy');
+
+                    // Product units (GET = both roles; write = admin_gudang via authorize())
+                    Route::prefix('{item}/units')
+                        ->name('units.')
+                        ->group(function () {
+                            Route::get('', [ProductUnitController::class, 'index'])->name('index');
+                            Route::post('', [ProductUnitController::class, 'store'])->name('store');
+                            Route::put('{unit}', [ProductUnitController::class, 'update'])->name('update');
+                            Route::delete('{unit}', [ProductUnitController::class, 'destroy'])->name('destroy');
+                        });
                 });
         });
 
