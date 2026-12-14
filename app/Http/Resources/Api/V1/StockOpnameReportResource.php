@@ -39,6 +39,7 @@ class StockOpnameReportResource extends JsonResource
             'opname_number' => $this->opname_number,
             'opname_date' => $this->opname_date?->toDateString(),
             'status' => $this->status,
+            'note' => $this->note,
             'items_count' => $this->items_count,
             'total_difference' => $totalDifference,
             'created_by' => $this->createdBy?->name,

@@ -17,7 +17,7 @@
     <table>
         <thead>
             <tr>
-                <th>No. Opname</th><th>Tanggal</th><th>Status</th>
+                <th>No. Opname</th><th>Tanggal</th><th>Status</th><th>Catatan</th>
                 <th>Kode</th><th>Nama</th>
                 <th>Stok Sistem</th><th>Stok Fisik</th><th>Selisih</th>
                 <th>Alasan</th><th>Dibuat Oleh</th>
@@ -30,6 +30,7 @@
                     <td>{{ $opname->opname_number }}</td>
                     <td>{{ $opname->opname_date?->format('Y-m-d') }}</td>
                     <td>{{ $opname->status }}</td>
+                    <td>{{ $opname->note ?? '-' }}</td>
                     <td>{{ $item->product?->code }}</td>
                     <td>{{ $item->product?->name }}</td>
                     <td>{{ $item->system_stock }}</td>

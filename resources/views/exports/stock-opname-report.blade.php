@@ -5,6 +5,7 @@
             <th>Tanggal</th>
             <th>Status</th>
             <th>Jumlah Item</th>
+            <th>Catatan</th>
             <th>Kode Barang</th>
             <th>Nama Barang</th>
             <th>Stok Sistem</th>
@@ -23,6 +24,7 @@
                     <td>{{ $opname->opname_date?->format('Y-m-d') }}</td>
                     <td>{{ $opname->status }}</td>
                     <td>{{ $opname->items_count }}</td>
+                    <td>{{ $opname->note ?? '-' }}</td>
                     <td>{{ $item->product?->code }}</td>
                     <td>{{ $item->product?->name }}</td>
                     <td>{{ $item->system_stock }}</td>
